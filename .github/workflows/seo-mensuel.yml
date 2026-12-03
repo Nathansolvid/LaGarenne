@@ -1,0 +1,88 @@
+# Contrôle SEO mensuel des deux sites (gîtes et écuries).
+# Ne modifie jamais le site : il lit, mesure, et publie un rapport en ticket (issue).
+# Lancement manuel : onglet Actions → « Rapport SEO mensuel » → Run workflow.
+name: Rapport SEO mensuel
+
+on:
+  schedule:
+    - cron: "17 5 1 * *" # le 1er de chaque mois, 6h17 heure de Paris (hiver)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: seo-mensuel
+  cancel-in-progress: false
+
+jobs:
+  rapport:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # Le site gîtes est publié depuis feat/initial-sites (branche par défaut),
+      # le site écuries depuis main : on assemble les deux versions en production.
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/initial-sites
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: _main
+      - name: Assembler les versions en production
+        run: |
+          rm -rf sites/ecuries
+          cp -r _main/sites/ecuries sites/ecuries
+          rm -rf _main
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet google-auth requests
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Installer Playwright (pour vérifier le pré-rendu)
+        run: |
+          npm install --no-save --silent playwright@1
+          npx playwright install --with-deps chromium
+
+      - name: Le contenu pré-rendu est-il à jour ?
+        id: prerender
+        run: |
+          node tools/prerender.js sites/gites
+          node tools/prerender.js sites/ecuries
+          node tools/schema-hebergements.js
+          echo "desync=$(git diff --name-only -- sites | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
+          git checkout -- sites
+
+      - name: Le dépôt est-il privé ?
+        id: visibilite
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "prive=$(gh api repos/${{ github.repository }} -q .private)" >> "$GITHUB_OUTPUT"
+
+      - name: Contrôles et rapport
+        id: rapport
+        env:
+          GSC_CREDENTIALS: ${{ secrets.GSC_CREDENTIALS }}
+          PAGESPEED_API_KEY: ${{ secrets.PAGESPEED_API_KEY }}
+          PRERENDER_DESYNC: ${{ steps.prerender.outputs.desync }}
+          # Les chiffres Search Console ne sont publiés que si le dépôt est privé.
+          GSC_INCLURE: ${{ steps.visibilite.outputs.prive == 'true' && '1' || '0' }}
+        run: |
+          python3 tools/seo_check.py rapport-seo.md
+          cat rapport-seo.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publier le rapport en ticket
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITRE: ${{ steps.rapport.outputs.titre }}
+        run: |
+          gh label create rapport-seo --color 2E7D32 --description "Rapport SEO mensuel automatique" 2>/dev/null || true
+          for n in $(gh issue list --label rapport-seo --state open --json number -q '.[].number'); do
+            gh issue close "$n" --comment "Remplacé par le rapport suivant."
+          done
+          gh issue create --title "$TITRE" --body-file rapport-seo.md --label rapport-seo
