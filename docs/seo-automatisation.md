@@ -59,6 +59,13 @@ GitHub → dépôt **LaGarenne** → **Settings** → tout en bas, *Danger Zone*
 > l'autoriser dans IAM → Règles d'administration, ou utiliser un compte Google
 > personnel.
 
+7. Toujours dans **API et services** : **Bibliothèque** → cherche
+   **PageSpeed Insights API** → **Activer**. Puis **Identifiants** →
+   **Créer des identifiants** → **Clé API**. Copie la clé, puis
+   **Modifier la clé** → *Restrictions relatives aux API* → coche seulement
+   **PageSpeed Insights API** → **Enregistrer**. Sans cette clé (gratuite),
+   la mesure de vitesse est refusée depuis GitHub.
+
 ### 3. Donner l'accès en lecture dans Search Console
 
 Pour **chacune** des deux propriétés (`https://www.domainedegarenne.com/` et
@@ -76,6 +83,11 @@ GitHub → dépôt **LaGarenne** → **Settings** → **Secrets and variables** 
 - Name : `GSC_CREDENTIALS`
 - Secret : ouvre le fichier `.json` téléchargé avec un éditeur de texte,
   copie **tout** son contenu et colle-le.
+
+Puis un second secret :
+
+- Name : `PAGESPEED_API_KEY`
+- Secret : la clé API de l'étape 2.7
 
 Ensuite, supprime le fichier `.json` de ton ordinateur.
 

@@ -35,6 +35,8 @@ jobs:
           rm -rf sites/ecuries
           cp -r _main/sites/ecuries sites/ecuries
           rm -rf _main
+          # Cet assemblage devient la référence : seuls les écarts dus au pré-rendu ressortiront.
+          git add -A sites
 
       - uses: actions/setup-python@v5
         with:
