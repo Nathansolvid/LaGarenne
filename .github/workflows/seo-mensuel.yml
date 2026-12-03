@@ -7,6 +7,8 @@ on:
   schedule:
     - cron: "17 5 1 * *" # le 1er de chaque mois, 6h17 heure de Paris (hiver)
   workflow_dispatch:
+  push:
+    branches: [seo/rapport-test]
 
 permissions:
   contents: read
