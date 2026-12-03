@@ -60,13 +60,18 @@ function captureScript(id) {
 
 function inject(html, id, rendered) {
   const block = `${START}${rendered}${END}`;
-  const marked = new RegExp(`${escapeRe(START)}[\\s\\S]*?${escapeRe(END)}`);
+  const openTag = new RegExp(`<div id="${id}"[^>]*>`).exec(html);
+  if (!openTag) throw new Error(`conteneur #${id} introuvable`);
+  const afterOpen = openTag.index + openTag[0].length;
+  // Déjà pré-rendu : on remplace uniquement ce qui est entre les marqueurs.
+  const s = html.indexOf(START, afterOpen);
+  if (s !== -1 && /^\s*$/.test(html.slice(afterOpen, s))) {
+    const e = html.indexOf(END, s);
+    if (e === -1) throw new Error(`#${id} : marqueur de fin manquant`);
+    return html.slice(0, s) + block + html.slice(e + END.length);
+  }
   const open = new RegExp(`(<div id="${id}"[^>]*>)([\\s\\S]*?)(\\n[ \\t]*</div>)`);
   const m = html.match(open);
-  if (!m) throw new Error(`conteneur #${id} introuvable`);
-  if (marked.test(m[2])) {
-    return html.replace(open, (_, a, inner, c) => a + inner.replace(marked, () => block) + c);
-  }
   // Premier passage : le conteneur ne doit contenir que des commentaires et des
   // « loading-placeholder » ; sinon on refuse plutôt que d'écraser du contenu.
   const onlyPlaceholders = /^(\s|<!--[\s\S]*?-->|<div class="loading-placeholder"[^>]*><\/div>)*$/;
